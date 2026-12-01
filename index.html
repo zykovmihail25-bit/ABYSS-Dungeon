@@ -1,0 +1,248 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABYSS</title>
+<link rel="stylesheet" href="style.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090a12;color:white;font-family:Arial;text-align:center}
+h1{color:#ae91ff;letter-spacing:7px;margin:15px}
+button{background:#29213f;color:white;border:1px solid #9770e8;border-radius:10px;padding:15px;font-size:17px}
+#menu{padding:30px}
+#game{display:none;padding:8px}
+canvas{width:100%;max-width:600px;background:#171426;border:2px solid #7656aa;image-rendering:pixelated}
+.controls{display:flex;justify-content:center;gap:8px;margin-top:12px}
+.controls button{width:75px;height:65px;padding:5px}
+.info{display:flex;justify-content:space-around;color:#d9caff}
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>ABYSS</h1>
+<p>ТАЙНЫ ЗАБЫТОГО ПОДЗЕМЕЛЬЯ</p>
+<button onclick="start()">НАЧАТЬ ПРИКЛЮЧЕНИЕ</button>
+</div>
+
+<div id="game">
+<h3>ЭТАЖ 1 — ЗАБЫТЫЕ КАТАКОМБЫ</h3>
+<div class="info">
+<span id="hp">❤ 100</span>
+<span id="coins">◆ 0</span>
+<span id="mana">✦ 100</span>
+</div>
+<canvas id="screen" width="600" height="350"></canvas>
+<div class="controls">
+<button ontouchstart="keys.left=true" ontouchend="keys.left=false"
+onmousedown="keys.left=true" onmouseup="keys.left=false">◀</button>
+<button onclick="jump()">▲</button>
+<button ontouchstart="keys.right=true" ontouchend="keys.right=false"
+onmousedown="keys.right=true" onmouseup="keys.right=false">▶</button>
+</div>
+<div class="controls">
+<button onclick="attack()">⚔ МЕЧ</button>
+<button onclick="magic()">✦ МАГИЯ</button>
+</div>
+<button onclick="showInventory()">🎒 ИНВЕНТАРЬ</button>
+<button onclick="selectEquipment()">⚔ НАДЕТЬ ПРЕДМЕТ</button>
+<button onclick="showEquipment()">🛡 ЭКИПИРОВКА</button>
+<button onclick="openChest()">🗝 ОТКРЫТЬ СУНДУК</button>
+<button onclick="back()">В МЕНЮ</button>
+</div>
+
+<script src="inventory.js"></script>
+<script src="equipment.js"></script>
+<script src="hero.js"></script>
+<script src="monsters.js"></script>
+<script src="chests.js"></script>
+<script>
+const c=document.getElementById("screen");
+const ctx=c.getContext("2d");
+let hero={x:60,y:250,vy:0,hp:100,mana:100};
+let keys={left:false,right:false};
+let enemies=[];
+let coins=0,shots=[],swing=0,active=false;
+let platforms=[
+{x:0,y:310,w:600,h:40},
+{x:120,y:250,w:110,h:15},
+{x:300,y:210,w:110,h:15},
+{x:470,y:260,w:100,h:15}
+];
+
+function start(){
+document.getElementById("menu").style.display="none";
+document.getElementById("game").style.display="block";
+hero={x:60,y:250,vy:0,hp:100,mana:100};
+coins=0;
+monsters = [];
+
+createMonster("skeleton",350,272);
+createMonster("goblin",510,272);
+createMonster("demon",430,170);
+shots=[];
+active=true;
+draw();
+}
+
+function back(){
+active=false;
+document.getElementById("game").style.display="none";
+document.getElementById("menu").style.display="block";
+}
+
+function jump(){
+if(hero.y>=260 || platforms.some(p=>
+hero.x+25>p.x&&hero.x<p.x+p.w&&
+Math.abs(hero.y+40-p.y)<5)){
+hero.vy=-11;
+}
+}
+
+function attack(){
+if(!active)return;
+swing=12;
+const stats=getStats();
+damageMonsters(stats.damage);
+}
+
+function magic(){
+if(!active||hero.mana<25)return;
+hero.mana-=25;
+shots.push({x:hero.x+25,y:hero.y+15,v:hero.x<300?6:6});
+}
+
+function draw(){
+if(!active)return;
+ctx.fillStyle="#171426";
+ctx.fillRect(0,0,600,350);
+
+// Фон
+for(let i=0;i<600;i+=60){
+ctx.fillStyle="#29213c";
+ctx.fillRect(i,0,3,300);
+}
+
+// Платформы
+ctx.fillStyle="#65506e";
+platforms.forEach(p=>ctx.fillRect(p.x,p.y,p.w,p.h));
+
+// Каменный пол
+platforms.forEach(p=>{
+ctx.fillStyle="#51445e";
+ctx.fillRect(p.x,p.y,p.w,p.h);
+
+ctx.fillStyle="#81708c";
+ctx.fillRect(p.x,p.y,p.w,4);
+
+ctx.fillStyle="#30283c";
+for(let i=p.x+20;i<p.x+p.w;i+=35){
+ctx.fillRect(i,p.y+8,2,7);
+}
+});
+
+// Факелы
+function torch(x,y){
+ctx.fillStyle="#493044";
+ctx.fillRect(x,y,7,24);
+
+ctx.fillStyle="#ff8b35";
+ctx.fillRect(x-3,y-9,13,12);
+
+ctx.fillStyle="#ffe58a";
+ctx.fillRect(x,y-7,6,7);
+}
+
+torch(75,170);
+torch(280,130);
+torch(520,175);
+
+// Кристаллы
+function crystal(x,y){
+ctx.fillStyle="#783ee8";
+ctx.beginPath();
+ctx.moveTo(x,y-18);
+ctx.lineTo(x+10,y);
+ctx.lineTo(x,y+15);
+ctx.lineTo(x-10,y);
+ctx.closePath();
+ctx.fill();
+
+ctx.fillStyle="#c9aaff";
+ctx.fillRect(x-2,y-10,3,12);
+}
+
+crystal(250,285);
+crystal(440,285);
+
+// Движение
+if(keys.left)hero.x-=3;
+if(keys.right)hero.x+=3;
+hero.x=Math.max(0,Math.min(570,hero.x));
+
+hero.vy+=0.5;
+hero.y+=hero.vy;
+
+// Столкновение с платформами
+platforms.forEach(p=>{
+if(hero.vy>=0&&hero.x+25>p.x&&hero.x<p.x+p.w&&
+hero.y+40>=p.y&&hero.y+40-hero.vy<=p.y){
+hero.y=p.y-40;
+hero.vy=0;
+}
+});
+
+// Персонаж ABYSS
+drawHero(ctx);
+
+// Меч
+if(swing>0){
+ctx.fillStyle="#eeeeff";
+ctx.fillRect(hero.x+28,hero.y+12,35,5);
+swing--;
+}
+
+updateMonsters();
+drawMonsters(ctx);
+
+// Магические снаряды
+shots.forEach(s=>{
+s.x+=s.v;
+
+ctx.fillStyle="#63d9ff";
+ctx.beginPath();
+ctx.arc(s.x,s.y,8,0,Math.PI*2);
+ctx.fill();
+
+monsters.forEach(m=>{
+if(!s.hit &&
+Math.abs(s.x-m.x)<25 &&
+Math.abs(s.y-m.y)<45){
+m.hp-=30;
+s.hit=true;
+}
+});
+});
+
+shots=shots.filter(s=>s.x<650&&!s.hit);
+
+// Монеты
+if(Math.random()<0.008){
+ctx.fillStyle="#ffd84b";
+ctx.fillRect(200+Math.random()*350,280,12,12);
+}
+
+ctx.fillStyle="#ffd84b";
+ctx.fillText("ABYSS",15,25);
+
+document.getElementById("hp").textContent="❤ "+hero.hp;
+document.getElementById("mana").textContent="✦ "+hero.mana;
+document.getElementById("coins").textContent="◆ "+coins;
+
+requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
